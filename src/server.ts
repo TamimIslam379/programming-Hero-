@@ -1,24 +1,24 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-import { Server } from "http";
-import express from "express";
 import mongoose from "mongoose";
+import { Server } from "http";
+import app from "./app";
 
 let server: Server | undefined;
 
-const app = express();
-const port = process.env.PORT || 3000;
+const port = process.env.PORT ? Number(process.env.PORT) : 3000;
 
 async function startServer() {
   try {
-    let url = process.env.MONGODB_URI;
+    const url = process.env.MONGODB_URI;
 
     if (!url) {
       throw new Error("MONGODB_URI is not defined in environment variables");
     }
 
     await mongoose.connect(url);
+
     mongoose.connection.on("disconnected", () => {
       console.log("MongoDB disconnected. Attempting to reconnect...");
     });
@@ -28,10 +28,21 @@ async function startServer() {
     server = app.listen(port, () => {
       console.log(`Server is running on http://localhost:${port}`);
     });
-  } catch (error) {
-    console.error("Error starting server:", error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Error starting server:", message);
+    process.exit(1);
   }
 }
+
+startServer();
+
+// optional: graceful shutdown
+process.on("SIGINT", async () => {
+  console.log("Shutting down...");
+  await mongoose.disconnect();
+  server?.close(() => process.exit(0));
+});
 
 startServer();
 
@@ -61,7 +72,7 @@ process.on("unhandledRejection", () => {
 
       process.exit(1);
     });
-  process.exit(1); 
+  process.exit(1);
 });
 
 process.on("uncaughtException", () => {
